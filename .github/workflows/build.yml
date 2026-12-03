@@ -72,6 +72,15 @@ jobs:
         working-directory: ovis/app
         run: bun run build:web && bunx cap sync android
 
+      - name: Build the PC client
+        if: steps.tag.outputs.skip != 'true'
+        working-directory: ovis
+        run: |
+          # The app shows the UI its PC's ovis-server serves (dist/), so the settings option only
+          # appears once this replaces the server's own dist/.
+          bun run build
+          tar -czf "../ovis-dist-patched-${{ steps.tag.outputs.sha }}.tar.gz" -C dist .
+
       - name: Build the nightly APK
         if: steps.tag.outputs.skip != 'true'
         working-directory: ovis/app/android
@@ -101,7 +110,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ steps.tag.outputs.tag }}" "$APK" \
+          gh release create "${{ steps.tag.outputs.tag }}" "$APK" ovis-dist-patched-*.tar.gz \
             -R "$GITHUB_REPOSITORY" \
             --title "Ovis ${{ steps.tag.outputs.sha }} (patched)" \
             --notes "devswha/ovis@${{ steps.tag.outputs.sha }} plus patches/." \
