@@ -101,11 +101,12 @@ jobs:
         run: |
           echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/ks.jks"
           bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          in=ovis/app/android/app/build/outputs/apk/nightly/app-nightly.apk
+          # With OVIS_NIGHTLY_VERSION_CODE set, Gradle leaves the Nightly unsigned and unaligned.
+          in=ovis/app/android/app/build/outputs/apk/nightly/app-nightly-unsigned.apk
           out="Ovis-patched-${{ steps.tag.outputs.sha }}.apk"
-          # The nightly build is already debug-signed; apksigner replaces that signature.
+          "$bt/zipalign" -P 16 4 "$in" "$RUNNER_TEMP/aligned.apk"
           "$bt/apksigner" sign --ks "$RUNNER_TEMP/ks.jks" --ks-key-alias ovis \
-            --ks-pass env:KS_PASS --key-pass env:KS_PASS --out "$out" "$in"
+            --ks-pass env:KS_PASS --key-pass env:KS_PASS --out "$out" "$RUNNER_TEMP/aligned.apk"
           "$bt/apksigner" verify "$out"
           rm -f "$RUNNER_TEMP/ks.jks"
           echo "APK=$out" >> "$GITHUB_ENV"
