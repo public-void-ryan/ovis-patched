@@ -27,6 +27,8 @@ jobs:
           ref: main
           path: ovis
           persist-credentials: false
+          # The Android version code is the commit count, so the history has to be there.
+          fetch-depth: 0
 
       - name: Pick the tag
         id: tag
@@ -86,6 +88,9 @@ jobs:
         working-directory: ovis/app/android
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
+          # Upstream's Gradle build refuses a Nightly in Actions without it; its own workflow uses
+          # the same value, the number of commits reachable from the built commit.
+          export OVIS_NIGHTLY_VERSION_CODE=$(git rev-list --count HEAD)
           ./gradlew --no-daemon :app:assembleNightly
 
       - name: Re-sign with the fixed key
