@@ -21,13 +21,14 @@ index 75250bc..9584cdd 100644
    palette: oneOf(TELEMETRY_THEME_IDS),
    paletteLight: oneOf(TELEMETRY_THEME_IDS),
 diff --git a/src/components/AgentMark.css b/src/components/AgentMark.css
-index caab9e5..291a2c6 100644
+index caab9e5..6bfac92 100644
 --- a/src/components/AgentMark.css
 +++ b/src/components/AgentMark.css
-@@ -1,3 +1,10 @@
+@@ -1,3 +1,11 @@
 +[data-marks="none"] .agent-mark,
 +[data-marks="none"] .sidebar-mark:has(> .agent-mark),
-+[data-marks="none"] .tab-strip-agent:has(> .agent-mark) {
++[data-marks="none"] .tab-strip-agent:has(> .agent-mark),
++[data-marks="none"] .sidebar-mark.workspace-folder {
 +  /* The wrappers keep a fixed width, so hiding only the mark leaves a gap where it was. */
 +  display: none;
 +}
