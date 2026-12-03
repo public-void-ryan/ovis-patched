@@ -1,0 +1,108 @@
+name: Build patched Ovis APK
+
+# Builds devswha/ovis main with patches/*.patch applied, re-signs it with a fixed key so
+# Obtainium can update it in place, and publishes one release per upstream commit.
+# Upstream's own nightly APK is signed with a throwaway key per run, which is why it can't
+# be reused.
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: self
+
+      - uses: actions/checkout@v4
+        with:
+          repository: devswha/ovis
+          ref: main
+          path: ovis
+          persist-credentials: false
+
+      - name: Pick the tag
+        id: tag
+        working-directory: ovis
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(git rev-parse --short=9 HEAD)
+          # The patch set is part of the tag, so changing a patch rebuilds the same upstream commit.
+          ph=$(cat ../self/patches/*.patch | sha256sum | cut -c1-6)
+          tag="build-$sha-$ph"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "$tag already released."
+          fi
+
+      - name: Apply patches
+        if: steps.tag.outputs.skip != 'true'
+        working-directory: ovis
+        run: |
+          # A patch that no longer applies fails the run, which is the signal to rebase it.
+          for p in ../self/patches/*.patch; do git apply --index "$p"; done
+
+      - uses: oven-sh/setup-bun@v2
+        if: steps.tag.outputs.skip != 'true'
+        with:
+          bun-version: 1.4.4
+      - uses: actions/setup-node@v4
+        if: steps.tag.outputs.skip != 'true'
+        with:
+          node-version: "22"
+
+      - name: Install packages
+        if: steps.tag.outputs.skip != 'true'
+        run: |
+          (cd ovis && bun install --frozen-lockfile)
+          (cd ovis/app && bun install --frozen-lockfile)
+
+      - name: Build the web shell
+        if: steps.tag.outputs.skip != 'true'
+        working-directory: ovis/app
+        run: bun run build:web && bunx cap sync android
+
+      - name: Build the nightly APK
+        if: steps.tag.outputs.skip != 'true'
+        working-directory: ovis/app/android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          ./gradlew --no-daemon :app:assembleNightly
+
+      - name: Re-sign with the fixed key
+        if: steps.tag.outputs.skip != 'true'
+        env:
+          KS_B64: ${{ secrets.KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/ks.jks"
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          in=ovis/app/android/app/build/outputs/apk/nightly/app-nightly.apk
+          out="Ovis-patched-${{ steps.tag.outputs.sha }}.apk"
+          # The nightly build is already debug-signed; apksigner replaces that signature.
+          "$bt/apksigner" sign --ks "$RUNNER_TEMP/ks.jks" --ks-key-alias ovis \
+            --ks-pass env:KS_PASS --key-pass env:KS_PASS --out "$out" "$in"
+          "$bt/apksigner" verify "$out"
+          rm -f "$RUNNER_TEMP/ks.jks"
+          echo "APK=$out" >> "$GITHUB_ENV"
+
+      - name: Publish
+        if: steps.tag.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.tag.outputs.tag }}" "$APK" \
+            -R "$GITHUB_REPOSITORY" \
+            --title "Ovis ${{ steps.tag.outputs.sha }} (patched)" \
+            --notes "devswha/ovis@${{ steps.tag.outputs.sha }} plus patches/." \
+            --latest
