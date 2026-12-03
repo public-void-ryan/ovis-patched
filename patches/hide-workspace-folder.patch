@@ -1,0 +1,113 @@
+diff --git a/src/components/AgentMark.css b/src/components/AgentMark.css
+index caab9e58..dc596d5d 100644
+--- a/src/components/AgentMark.css
++++ b/src/components/AgentMark.css
+@@ -1,3 +1,8 @@
++/* The wrapper keeps a fixed width, so it goes with the icon rather than only the svg. */
++[data-hide-folder="on"] .sidebar-mark.workspace-folder {
++  display: none;
++}
++
+ [data-marks="mono"] .agent-mark .agent-mark-tile {
+   display: none;
+ }
+diff --git a/src/components/SettingsAppearancePage.tsx b/src/components/SettingsAppearancePage.tsx
+index 39fb15a9..55a1803f 100644
+--- a/src/components/SettingsAppearancePage.tsx
++++ b/src/components/SettingsAppearancePage.tsx
+@@ -351,7 +351,7 @@ export function AppearancePage() {
+       </SettingsRow>}
+     </SettingsGroup>
+ 
+-    <SettingsFold kind="more" keys={["autoTabNames", "sidebarFilter", ...(phone ? [] : ["sidebarPeek"] as const), "phoneInbox", "sidebarBackgroundWorkspaces", "sidebarContext", "sidebarAgentTree", "foldHelpers", "agentMarks", "statusIndicators", "fileFontSize"]}>
++    <SettingsFold kind="more" keys={["autoTabNames", "sidebarFilter", ...(phone ? [] : ["sidebarPeek"] as const), "phoneInbox", "sidebarBackgroundWorkspaces", "sidebarContext", "hideWorkspaceFolder", "sidebarAgentTree", "foldHelpers", "agentMarks", "statusIndicators", "fileFontSize"]}>
+       <SettingsGroup title={t("Sidebar")} section="sidebar-more">
+         <SettingsRow icon={Tag} label={t("Name tabs from the first message")} description={t("On every device, a tab that has only a number shows the first few words of the first message sent in it. A name you gave a tab is never replaced.")} reset={["autoTabNames"]}>
+           <Toggle label={t("Name tabs from the first message")} checked={settings.autoTabNames} onChange={(autoTabNames) => update({ autoTabNames })} />
+@@ -371,6 +371,9 @@ export function AppearancePage() {
+         <SettingsRow icon={Gauge} label={t("Context left on agent rows")} description={t("On this device, each agent's row shows how much of its context is left, as the ring in the message box does. It turns red at 20% or less, and shows only for agents whose context size is known.")}>
+           <Toggle label={t("Context left on agent rows")} checked={settings.sidebarContext} onChange={(sidebarContext) => update({ sidebarContext })} />
+         </SettingsRow>
++        <SettingsRow icon={PanelLeft} label={t("Hide workspace folder icon")} description={t("On this device, the sidebar leaves out the folder icon beside a workspace that has no icon of its own.")}>
++          <Toggle label={t("Hide workspace folder icon")} checked={settings.hideWorkspaceFolder} onChange={(hideWorkspaceFolder) => update({ hideWorkspaceFolder })} />
++        </SettingsRow>
+         <SettingsRow icon={ListTree} label={t("Agents under workspaces")} description={t("On this device, the PCs list shows each workspace's agents under it. The Agents list stays as it is.")}>
+           <Toggle label={t("Agents under workspaces")} checked={settings.sidebarAgentTree} onChange={(sidebarAgentTree) => update({ sidebarAgentTree })} />
+         </SettingsRow>
+diff --git a/src/lib/settings.ts b/src/lib/settings.ts
+index 0533c879..c4991334 100644
+--- a/src/lib/settings.ts
++++ b/src/lib/settings.ts
+@@ -85,6 +85,7 @@ export interface Settings {
+   sidebarRows: SidebarRows;
+   sidebarFilter: boolean;
+   sidebarContext: boolean;
++  hideWorkspaceFolder: boolean;
+   foldHelpers: boolean;
+   sidebarAgentTree: boolean;
+   pcLoad: boolean | null;
+@@ -251,7 +252,7 @@ type TelemetrySourceSettings = Omit<Settings,
+   | "quickReplies" | "agentLocks" | "lockedAgents" | "opencodeParentEnds" | "ompHeldFiles" | "restoreReplacedServer" | "restoreLostScreen" | "agentNamedGroups" | "agentGroupNames" | "agentGroupOf" | "usageOrder" | "usageHidden" | "fileOpen" | "filesPanel" | "webLinks" | "reuseExternalLinkTab" | "builtInBrowser" | "browserBlockedSites" | "claudeLaunchMode" | "codexLaunchMode"
+   | "claudeLaunchModel" | "claudeLaunchEffort" | "codexLaunchModel" | "codexLaunchEffort" | "agentBrowserTools"
+   | "agentHarnessTool" | "piApprovals" | "agentPermissions" | "agentModels"
+-  | "followHerdrFocus" | "sidebarPeek" | "phoneInbox" | "sidebarBackgroundWorkspaces" | "codexDrag" | "memoryNotes" | "composerArtifacts" | "composerPasteSend" | "composerBtw" | "terminalMirrorWrap" | "sidebarFilter" | "sidebarContext" | "sidebarAgentTree" | "foldHelpers" | "pcLoad"
++  | "followHerdrFocus" | "sidebarPeek" | "phoneInbox" | "sidebarBackgroundWorkspaces" | "codexDrag" | "memoryNotes" | "composerArtifacts" | "composerPasteSend" | "composerBtw" | "terminalMirrorWrap" | "sidebarFilter" | "sidebarContext" | "hideWorkspaceFolder" | "sidebarAgentTree" | "foldHelpers" | "pcLoad"
+   | "expandThinking" | "foldWork" | "customThemes" | "markdownStyle" | "autoTabNames" | "voiceEngine" | "agentGroups" | "agentGroupSort" | "terminalImages" | "terminalAttachButton"
+   | "terminalKeyboardOnRequest" | "terminalFoldKeyBar" | "chatKeyRow" | "terminalDoubleTapPaste" | "keyBarHaptics" | "terminalSecretField" | "fileFontSize" | "fileFontBase" | "editTextFiles" | "reopenFileOnReturn" | "phoneTabs">;
+ 
+@@ -350,6 +351,7 @@ export const SETTING_SCOPE = {
+   composerBtw: "device",
+   sidebarFilter: "device",
+   sidebarContext: "device",
++  hideWorkspaceFolder: "device",
+   foldHelpers: "device",
+   sidebarAgentTree: "device",
+   pcLoad: "device",
+@@ -387,6 +389,7 @@ export const DEFAULT_SETTINGS: Settings = {
+   sidebarRows: "one",
+   sidebarFilter: false,
+   sidebarContext: false,
++  hideWorkspaceFolder: false,
+   foldHelpers: false,
+   sidebarAgentTree: false,
+   pcLoad: null,
+@@ -607,6 +610,7 @@ export function sanitizeSettings(raw: unknown): Settings {
+     sidebarRows: record["sidebarRows"] === "one" || record["sidebarRows"] === "two" ? record["sidebarRows"] : DEFAULT_SETTINGS.sidebarRows,
+     sidebarFilter: typeof record["sidebarFilter"] === "boolean" ? record["sidebarFilter"] : DEFAULT_SETTINGS.sidebarFilter,
+     sidebarContext: typeof record["sidebarContext"] === "boolean" ? record["sidebarContext"] : DEFAULT_SETTINGS.sidebarContext,
++    hideWorkspaceFolder: typeof record["hideWorkspaceFolder"] === "boolean" ? record["hideWorkspaceFolder"] : DEFAULT_SETTINGS.hideWorkspaceFolder,
+     foldHelpers: typeof record["foldHelpers"] === "boolean" ? record["foldHelpers"] : DEFAULT_SETTINGS.foldHelpers,
+     sidebarAgentTree: typeof record["sidebarAgentTree"] === "boolean" ? record["sidebarAgentTree"] : DEFAULT_SETTINGS.sidebarAgentTree,
+     pcLoad: typeof record["pcLoad"] === "boolean" ? record["pcLoad"] : null,
+@@ -773,6 +777,7 @@ export const FILES_PANEL_STORAGE_KEY = "ovis:files-panel";
+ export const COMPOSER_PASTE_SEND_STORAGE_KEY = "ovis:composer-paste-send";
+ export const COMPOSER_BTW_STORAGE_KEY = "ovis:composer-btw";
+ export const SIDEBAR_CONTEXT_STORAGE_KEY = "ovis:sidebar-context";
++export const HIDE_WORKSPACE_FOLDER_STORAGE_KEY = "ovis:hide-workspace-folder";
+ export const FOLD_HELPERS_STORAGE_KEY = "ovis:fold-helpers";
+ export const SIDEBAR_AGENT_TREE_STORAGE_KEY = "ovis:sidebar-agent-tree";
+ export const PHONE_INBOX_STORAGE_KEY = "ovis:phone-inbox";
+@@ -874,6 +879,7 @@ const SEPARATE_STORAGE_KEYS: readonly (readonly [keyof Settings, string])[] = [
+   ["composerPasteSend", COMPOSER_PASTE_SEND_STORAGE_KEY],
+   ["composerBtw", COMPOSER_BTW_STORAGE_KEY],
+   ["sidebarContext", SIDEBAR_CONTEXT_STORAGE_KEY],
++  ["hideWorkspaceFolder", HIDE_WORKSPACE_FOLDER_STORAGE_KEY],
+   ["foldHelpers", FOLD_HELPERS_STORAGE_KEY],
+   ["sidebarAgentTree", SIDEBAR_AGENT_TREE_STORAGE_KEY],
+   ["phoneInbox", PHONE_INBOX_STORAGE_KEY],
+@@ -945,6 +951,7 @@ export function loadSettings(): Settings {
+     composerPasteSend: readBool(COMPOSER_PASTE_SEND_STORAGE_KEY, DEFAULT_SETTINGS.composerPasteSend),
+     composerBtw: readBool(COMPOSER_BTW_STORAGE_KEY, DEFAULT_SETTINGS.composerBtw),
+     sidebarContext: readBool(SIDEBAR_CONTEXT_STORAGE_KEY, DEFAULT_SETTINGS.sidebarContext),
++    hideWorkspaceFolder: readBool(HIDE_WORKSPACE_FOLDER_STORAGE_KEY, DEFAULT_SETTINGS.hideWorkspaceFolder),
+     foldHelpers: readBool(FOLD_HELPERS_STORAGE_KEY, DEFAULT_SETTINGS.foldHelpers),
+     sidebarAgentTree: readBool(SIDEBAR_AGENT_TREE_STORAGE_KEY, DEFAULT_SETTINGS.sidebarAgentTree),
+     phoneInbox: readChosen(PHONE_INBOX_STORAGE_KEY),
+@@ -1024,6 +1031,7 @@ export function applyToDocument(settings: Settings, entry: DrawnTheme, language:
+   root.dataset["density"] = settings.density;
+   root.dataset["chatWidth"] = settings.chatWidth;
+   root.dataset["marks"] = settings.agentMarks;
++  root.dataset["hideFolder"] = settings.hideWorkspaceFolder ? "on" : "off";
+   root.dataset["markdownStyle"] = settings.markdownStyle;
+   const uiPx = uiFontSize(settings);
+   root.style.setProperty("--ui-scale", String(fontScale(uiPx, BODY_FONT[settings.density])));
